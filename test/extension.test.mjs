@@ -420,6 +420,9 @@ test('staging uses official-package layout, includes runtime/templates and exclu
   assert.ok(await fs.stat(path.join(out, 'kit/integration/copilot-instructions.snippet.md')));
   const paths = await fs.readdir(out, { recursive: true });
   assert.ok(!paths.some(p => /(^|[\\/])(__pycache__|test|node_modules|\.context-kit-cache|\.context-kit|dist)([\\/]|$)/.test(p)));
+  // vsce packages only what "files" lists: everything staged must be covered or it silently goes missing.
+  for (const entry of await fs.readdir(out, { withFileTypes: true }))
+    assert.ok(entry.name === 'package.json' || manifest.files.includes(entry.isDirectory() ? `${entry.name}/**` : entry.name), `${entry.name} is not packaged`);
   assert.equal(manifest.contributes.chatParticipants[0].isSticky, false);
   assert.equal(manifest.version, rootPackage.version);
   await assert.rejects(() => exec(python, ['scripts/stage-extension.py', '--out', out], { cwd: kitRoot }), /Output exists/);

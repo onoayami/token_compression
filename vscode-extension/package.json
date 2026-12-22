@@ -2,7 +2,7 @@
   "name": "contextkit-easy",
   "displayName": "Context Kit — かんたん初期設定",
   "description": "チャットに @contextkit 初期設定 と入力して、根拠付き引き継ぎとMarkdown資料の棚を設定します。",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "publisher": "onoayami",
   "license": "MIT",
   "engines": { "vscode": "^1.102.0" },
@@ -15,7 +15,7 @@
     "virtualWorkspaces": { "supported": false }
   },
   "repository": { "type": "git", "url": "https://github.com/onoayami/token_compression.git" },
-  "files": ["extension.cjs", "runtime.mjs", "http.mjs", "headroom.mjs", "kit/**", "README.md", "LICENSE"],
+  "files": ["extension.cjs", "runtime.mjs", "http.mjs", "headroom.mjs", "kit/**", "python/**", "README.md", "LICENSE"],
   "contributes": {
     "commands": [
       { "command": "contextkit.setup", "title": "Context Kit: 初期設定を始める" },
