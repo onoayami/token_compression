@@ -153,13 +153,13 @@ test('version/status/scope changes require recheck even with unchanged file byte
   assert.equal(doc.content_changed_since_output, false); assert.equal(doc.registration_changed_since_output, true);
   assert.equal(doc.output_state, 'recheck'); assert.equal(doc.status, 'official');
 });
-test('pointer-only and partial output are not mislabeled as full, pages can complete coverage', async t => {
+test('partial output is not mislabeled as full, pages can complete coverage', async t => {
   const { kit, list, write } = await setup(t, { maxOutputChars: 512, maxPageChars: 256 });
   await write('a'.repeat(1000)); const m = meta(await kit.context({ action: 'read', id: 'glossary' }));
-  assert.equal((await list()).documents[0].output_state, 'pointer_only');
-  await kit.retrieve({ snapshot_id: m.snapshot_id, limit: 100 });
+  assert.equal(m.next_offset, 512); assert.equal((await list()).documents[0].output_state, 'partial');
+  await kit.retrieve({ snapshot_id: m.snapshot_id, offset: 512, limit: 256 });
   assert.equal((await list()).documents[0].output_state, 'partial');
-  for (let offset = 100; offset < 1000; offset += 256) await kit.retrieve({ snapshot_id: m.snapshot_id, offset, limit: 256 });
+  await kit.read(m.context_document.path, 'safe', undefined, { snapshot_id: m.snapshot_id, offset: 768 });
   assert.equal((await list()).documents[0].output_state, 'full');
 });
 test('original line ranges with Unicode/CRLF accumulate correct coverage', async t => {

@@ -4,7 +4,7 @@ import { COMMAND_OPTIONS, parseArgs, openKit } from './options.mjs';
 import { formatStats } from './report.mjs';
 import { formatContextOverview } from './context.mjs';
 const help = `Copilot Context Kit (Node.js 20+, no npm install needed)
-  node src/cli.mjs read FILE [--mode safe|preview] [--root WORKSPACE]
+  node src/cli.mjs read FILE [--mode safe|preview] [--snapshot ID --offset N] [--root WORKSPACE]
   node src/cli.mjs source SNAPSHOT_ID [--start-line N --end-line N --offset N --limit N --sha256 HASH --quote TEXT]
   node src/cli.mjs stats [--format text|json] [--root WORKSPACE]
   node src/cli.mjs context [--format text|json] [--offset N --limit N] [--root WORKSPACE]
@@ -31,7 +31,9 @@ try {
       console.log(JSON.stringify(output, null, 2));
     } else {
       const kit = await openKit(o);
-      if (command === 'read' && p.length === 1) console.log(await kit.read(p[0], o.mode ?? 'safe'));
+      if (command === 'read' && p.length === 1) console.log(await kit.read(p[0], o.mode ?? 'safe', undefined, {
+        ...(o.snapshot !== undefined ? { snapshot_id: o.snapshot } : {}),
+        ...(o.offset !== undefined ? { offset: Number(o.offset) } : {}) }));
       else if (command === 'source' && p.length === 1) console.log(await kit.retrieve({ snapshot_id: p[0],
         ...(o['start-line'] !== undefined ? { start_line: Number(o['start-line']) } : {}),
         ...(o['end-line'] !== undefined ? { end_line: Number(o['end-line']) } : {}),

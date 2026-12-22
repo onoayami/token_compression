@@ -226,14 +226,37 @@ test('open identity changes are rejected during read', async t => {
   };
   await assert.rejects(() => kit.read('race.txt'), error => error.code === 'SOURCE_CHANGED');
 });
-test('large outputs return an explicit pointer, not a silently truncated body', async t => {
+test('large outputs return an explicit partial page, not a silently truncated body', async t => {
   const { kit, write } = await fixture(t, { maxOutputChars: 512, maxPageChars: 256 });
   await write('large.txt', '🌿'.repeat(1000));
   const read = parse(await kit.read('large.txt'));
-  assert.equal(read.body, ''); assert.equal(read.meta.body_complete, false);
+  assert.equal(read.body, '🌿'.repeat(512)); assert.equal(read.meta.body_complete, false);
+  assert.equal(read.meta.next_offset, 512); assert.match(read.meta.notice, /Partial/);
   const page = parse(await kit.retrieve({ snapshot_id: read.meta.snapshot_id, limit: 256 }));
   assert.equal(Array.from(page.body).length, 256); assert.equal(page.meta.next_offset, 256);
   await assert.rejects(() => kit.retrieve({ snapshot_id: read.meta.snapshot_id, limit: 257 }));
+});
+test('pages cover the compacted text of one snapshot even if the file changes meanwhile', async t => {
+  const { kit, write } = await fixture(t, { maxOutputChars: 512 });
+  const value = Array.from({ length: 80 }, (_, id) => ({ id, name: `利用者🌿${id}` }));
+  await write('a.json', JSON.stringify(value, null, 4)); await write('b.json', '{}');
+  const first = parse(await kit.read('a.json'));
+  await write('a.json', '{"changed":true}');
+  let joined = first.body, next = first.meta.next_offset;
+  while (next !== null) {
+    const page = parse(await kit.read('a.json', 'safe', undefined, { snapshot_id: first.meta.snapshot_id, offset: next }));
+    assert.equal(page.meta.body_complete, false); joined += page.body; next = page.meta.next_offset;
+  }
+  assert.equal(joined, JSON.stringify(value));
+  const stats = await kit.stats(); assert.equal(stats.read_calls, 1); assert.ok(stats.retrieve_calls > 1);
+  const page = (file, options) => kit.read(file, 'safe', undefined, options);
+  await assert.rejects(() => page('a.json', { offset: 512 }), /requires the snapshot_id/);
+  await assert.rejects(() => page('b.json', { snapshot_id: first.meta.snapshot_id, offset: 1 }), /different file/);
+  await assert.rejects(() => page('a.json', { snapshot_id: first.meta.snapshot_id, offset: 1e6 }), /offset/);
+});
+test('ordinary reads carry only the metadata needed to use and cite them', async t => {
+  const { kit, write } = await fixture(t); await write('a.md', 'short\n');
+  assert.deepEqual(Object.keys(parse(await kit.read('a.md')).meta), ['snapshot_id', 'body_complete', 'sha256', 'original_lines']);
 });
 test('invalid IDs, reversed ranges and expired snapshots fail explicitly', async t => {
   const { kit, root, write } = await fixture(t); await write('a.txt', 'a\nb\n');

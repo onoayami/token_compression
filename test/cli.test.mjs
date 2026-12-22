@@ -60,7 +60,7 @@ test('CLI rejects options belonging to another command', async t => {
   await fs.writeFile(path.join(root, 'a.txt'), 'a');
   for (const args of [
     ['read', 'a.txt', '--format', 'json'],
-    ['read', 'a.txt', '--offset', '1'],
+    ['read', 'a.txt', '--limit', '1'],
     ['source', '00000000-0000-4000-8000-000000000000', '--mode', 'safe'],
     ['stats', '--mode', 'preview'],
     ['stats', '--limit', '1'],

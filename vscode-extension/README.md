@@ -32,7 +32,7 @@ Marketplaceには未公開のVSIX配布版です。実際のVS Code上の動作�
 ## Context Kitの資料圧縮
 
 初期設定では `.github/copilot-instructions.md` に専用の指示を作成または追記します。
-これにより、通常のCopilotがログ・JSON・テキスト・Markdownを読む際は、`kit_read`の`safe`モードを優先的に自動選択します。
+これにより、通常のCopilotがログ（`.log`・`.out`・`.err`）を読む際は、`kit_read`の`safe`モードを優先的に自動選択します。テキスト・Markdownは縮まないため、根拠の保存が必要な場合だけ使います。
 既存の指示は上書きせず、同じ専用ブロックを重複して追加しません。
 
 ツール選択はモデル判断と実行許可にも左右されるため、必ず自動実行される保証はありません。

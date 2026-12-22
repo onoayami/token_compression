@@ -36,7 +36,6 @@ const PROTECTED = ['error', 'fatal', 'fail', 'exception', 'traceback', 'warning'
   'エラー', '失敗', '警告', '例外', '異常'];
 export const sha256 = text => createHash('sha256').update(text, 'utf8').digest('hex');
 const bytes = text => Buffer.byteLength(text, 'utf8');
-const chars = text => Array.from(text);
 const pointLength = text => { let count = 0; for (const _ of text) count++; return count; };
 const slicePoints = (text, start, limit) => {
   let index = 0, result = '';
@@ -488,43 +487,67 @@ export class ContextKit {
       return { recorded: false, warning: 'Metrics could not be recorded', reason: error.code ?? 'INVALID_METRICS_STORAGE' };
     }
   }
-  async read(requested, mode = 'safe', registrationOverride = undefined) {
+  // Large results are paged over the COMPACTED text. Later pages come from the saved snapshot, so an edited
+  // file can never be spliced into an earlier page. Metadata holds only what is needed to act on this output:
+  // omitted fields mean the ordinary case (UTF-8, unchanged content, lossless, metrics recorded).
+  async read(requested, mode = 'safe', registrationOverride = undefined, { snapshot_id, offset = 0 } = {}) {
     if (!['safe', 'preview'].includes(mode)) throw new PublicError('INVALID_ARGUMENT', 'mode must be safe or preview');
+    integer(offset, 'offset', 0, Number.MAX_SAFE_INTEGER);
+    if (offset > 0 && snapshot_id === undefined)
+      throw new PublicError('INVALID_ARGUMENT', 'offset requires the snapshot_id returned by the first page');
     const filename = await this.sourcePath(requested);
-    const input = await limitedRead(filename, this.config.maxInputBytes, this.readHooks);
-    const { text } = input;
-    const source = await this.save(text, path.relative(this.root, filename), input.encoding);
+    const relative = path.relative(this.root, filename);
+    let source;
+    if (snapshot_id === undefined) {
+      const input = await limitedRead(filename, this.config.maxInputBytes, this.readHooks);
+      source = await this.save(input.text, relative, input.encoding);
+    } else {
+      source = await this.load(snapshot_id);
+      if (source.source !== relative.replaceAll(path.sep, '/'))
+        throw new PublicError('INVALID_ARGUMENT', 'snapshot_id belongs to a different file');
+    }
+    const { text } = source;
     const registration = registrationOverride ? { doc: registrationOverride.doc } : await this.contextRegistration(source.source);
     const ext = path.extname(filename).toLowerCase();
     const kind = ext === '.json' ? 'json' : ['.log', '.out', '.err'].includes(ext) ? 'log' : 'text';
     const result = compact(text, kind, mode, this.config);
-    const originalCharacters = chars(text).length, compactedCharacters = chars(result.body).length;
+    const originalCharacters = pointLength(text), compactedCharacters = pointLength(result.body);
     const originalBytes = bytes(text), compactedBytes = bytes(result.body);
-    const bodyComplete = compactedCharacters <= this.config.maxOutputChars;
-    const body = bodyComplete ? result.body : '';
-    const tracking = await this.trackContextOutput(source, registration, { start: 0, end: bodyComplete ? originalCharacters : 0, hasBody: bodyComplete && kind === 'text' && !result.lossy });
-    const meta = { snapshot_id: source.id, sha256: source.sha256, source_encoding: source.source_encoding ?? input.encoding,
-      file: source.source,
-      captured_at: source.createdAt,
-      ...(registration.doc ? { context_document: new ContextRegistry(this).publicDocument(registration.doc) } : {}),
-      ...tracking, original_lines: lineParts(text).length,
-      original_bytes: originalBytes, original_characters: originalCharacters,
-      compacted_content_bytes: compactedBytes, compacted_content_characters: compactedCharacters,
-      content_byte_reduction_percent: originalBytes ? Math.round((1 - compactedBytes / originalBytes) * 10000) / 100 : null,
-      kind, method: result.method,
-      lossy_preview: result.lossy, omitted_original_lines: result.omittedLines,
-      folded_exact_repeat_lines: result.foldedLines, body_complete: bodyComplete,
-      returned_body_bytes: bytes(body),
-      notice: !bodyComplete ? 'Body too large: retrieve original pages with kit_source. Nothing is silently truncated.' :
-        result.lossy ? 'LOSSY preview. Absence here does not prove absence in original. Recheck important claims.' :
-        result.notice || 'For citations use original line numbers from kit_source, not compacted output positions.' };
-    const provisionalOutput = format(meta, body);
-    const metrics = await this.tryRecord({ version: 2, type: 'read', inputBytes: originalBytes, inputChars: originalCharacters,
-      compactBytes: compactedBytes, compactChars: compactedCharacters,
-      bodyBytes: bytes(body), responseBytes: bytes(provisionalOutput), lossy: result.lossy, bodyComplete,
-      foldedLines: result.foldedLines, omittedLines: result.omittedLines });
-    meta.metrics_recorded = metrics.recorded;
-    if (!metrics.recorded) meta.metrics_warning = metrics.warning;
+    integer(offset, 'offset', 0, compactedCharacters);
+    const body = slicePoints(result.body, offset, this.config.maxOutputChars);
+    const end = offset + pointLength(body);
+    const bodyComplete = offset === 0 && end === compactedCharacters;
+    const nextOffset = end < compactedCharacters ? end : null;
+    const continuation = snapshot_id !== undefined;
+    const transformed = result.method !== 'unchanged';
+    // Text is never transformed, so its compacted offsets are also original offsets.
+    const tracking = await this.trackContextOutput(source, registration, { start: offset, end, hasBody: kind === 'text' && !result.lossy });
+    const encoding = source.source_encoding ?? 'utf-8';
+    const notices = [
+      nextOffset !== null && 'Partial: for more, call kit_read with the same path and mode, this snapshot_id and offset=next_offset. For specific original lines use kit_source.',
+      result.lossy && 'LOSSY preview. Absence here does not prove absence in original. Recheck important claims.',
+      result.notice,
+      transformed && !continuation && 'Cite original line numbers from kit_source, not positions here.',
+    ].filter(Boolean);
+    const meta = { snapshot_id: source.id, body_complete: bodyComplete,
+      ...(bodyComplete ? {} : { offset, next_offset: nextOffset, compacted_content_characters: compactedCharacters }),
+      ...(continuation ? {} : {
+        sha256: source.sha256, original_lines: lineParts(text).length,
+        ...(encoding !== 'utf-8' ? { source_encoding: encoding } : {}),
+        ...(registration.doc ? { context_document: new ContextRegistry(this).publicDocument(registration.doc) } : {}),
+        ...(transformed ? { method: result.method, original_bytes: originalBytes, compacted_content_bytes: compactedBytes } : {}),
+      }),
+      ...tracking,
+      ...(result.lossy ? { lossy_preview: true, omitted_original_lines: result.omittedLines } : {}),
+      ...(notices.length ? { notice: notices.join(' ') } : {}) };
+    const responseBytes = bytes(format(meta, body));
+    // A later page repeats no new source content: count its text as overhead, not as another full read.
+    const metrics = await this.tryRecord(continuation ? { type: 'retrieve', responseBytes, bodyBytes: bytes(body) } :
+      { version: 2, type: 'read', inputBytes: originalBytes, inputChars: originalCharacters,
+        compactBytes: compactedBytes, compactChars: compactedCharacters,
+        bodyBytes: bytes(body), responseBytes, lossy: result.lossy, bodyComplete,
+        foldedLines: result.foldedLines, omittedLines: result.omittedLines });
+    if (!metrics.recorded) { meta.metrics_recorded = false; meta.metrics_warning = metrics.warning; }
     return format(meta, body);
   }
   async retrieve({ snapshot_id, expected_sha256, start_line = 1, end_line, offset = 0, limit, quote } = {}) {

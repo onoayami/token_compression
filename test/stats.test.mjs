@@ -29,13 +29,12 @@ test('per-read statistics measure full transformed content and Unicode character
   await write('a.log', text);
   const meta = metadata(await kit.read('a.log'));
   assert.equal(meta.original_bytes, Buffer.byteLength(text));
-  assert.equal(meta.original_characters, Array.from(text).length);
   assert.ok(meta.compacted_content_bytes < meta.original_bytes);
-  assert.ok(meta.content_byte_reduction_percent > 0);
   const stats = await kit.stats();
   assert.equal(stats.content.original_bytes, meta.original_bytes);
   assert.equal(stats.content.compacted_bytes, meta.compacted_content_bytes);
-  assert.equal(stats.content.reduction_percent_by_bytes, meta.content_byte_reduction_percent);
+  assert.equal(stats.content.original_characters, Array.from(text).length);
+  assert.ok(stats.content.reduction_percent_by_bytes > 0);
 });
 test('source lookup counts against reference byte difference, never content compression', async t => {
   const { kit, write } = await setup(t);
@@ -48,7 +47,7 @@ test('source lookup counts against reference byte difference, never content comp
   assert.ok(after.returned_text.retrieval_response_bytes_including_metadata > 0);
   assert.ok(after.returned_text.reference_byte_delta_vs_original_full_text < before.returned_text.reference_byte_delta_vs_original_full_text);
 });
-test('omitting a large body for paging is not reported as 100 percent compression', async t => {
+test('paging a large body is not reported as 100 percent compression', async t => {
   const { kit, write } = await setup(t, { maxOutputChars: 512 });
   await write('a.txt', 'z'.repeat(2000));
   const meta = metadata(await kit.read('a.txt')); const stats = await kit.stats();

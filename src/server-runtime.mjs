@@ -5,10 +5,11 @@ import { isMainEntry } from './bin-check.mjs';
 export const TOOLS = [
   {
     name: 'kit_read',
-    description: 'Prefer this automatically when reading a workspace log/JSON/text/Markdown file. It reduces repetition/JSON whitespace locally and retains an original snapshot. safe is default. preview is lossy and for logs only. Does not read chat history or intercept other tools. Use kit_source to obtain original line citations.',
+    description: 'Prefer this for workspace logs (.log/.out/.err): folds exact repeats, keeps an original snapshot. Also strips JSON whitespace. Text/Markdown is unchanged plus metadata: use only when source-backed citation is needed. For more pages pass snapshot_id and offset=next_offset. preview is lossy, logs only.',
     inputSchema: { type: 'object', additionalProperties: false, properties: {
       path: { type: 'string', minLength: 1, maxLength: 4096 },
       mode: { type: 'string', enum: ['safe', 'preview'], default: 'safe' },
+      snapshot_id: { type: 'string' }, offset: { type: 'integer', minimum: 0 },
     }, required: ['path'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
@@ -91,7 +92,7 @@ export function createHandler(kit) {
           return error(id, -32602, 'Invalid tool argument type or range');
       }
       try {
-        const text = params.name === 'kit_read' ? await kit.read(a.path, a.mode ?? 'safe') :
+        const text = params.name === 'kit_read' ? await kit.read(a.path, a.mode ?? 'safe', undefined, { snapshot_id: a.snapshot_id, offset: a.offset }) :
           params.name === 'kit_source' ? await kit.retrieve(a) :
           params.name === 'kit_context' ? await kit.context(a) : JSON.stringify(await kit.stats());
         return ok({ content: [{ type: 'text', text }] });

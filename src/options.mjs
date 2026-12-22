@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ContextKit } from './core.mjs';
 import { stripBOM } from './json.mjs';
 export const COMMAND_OPTIONS = Object.freeze({
-  read: new Set(['root', 'config', 'mode']),
+  read: new Set(['root', 'config', 'mode', 'snapshot', 'offset']),
   source: new Set(['root', 'config', 'offset', 'limit', 'start-line', 'end-line', 'sha256', 'quote']),
   stats: new Set(['root', 'config', 'format']),
   purge: new Set(['root', 'config']),
@@ -12,7 +12,7 @@ export const COMMAND_OPTIONS = Object.freeze({
   'context-read': new Set(['root', 'config']),
 });
 const NUMERIC_OPTIONS = new Set(['offset', 'limit', 'start-line', 'end-line']);
-export function parseArgs(args, allowed = new Set(['root', 'config', 'mode', 'format', 'offset', 'limit', 'start-line', 'end-line', 'sha256', 'quote']), command = 'command') {
+export function parseArgs(args, allowed = new Set(['root', 'config', 'mode', 'snapshot', 'format', 'offset', 'limit', 'start-line', 'end-line', 'sha256', 'quote']), command = 'command') {
   const options = { root: process.cwd() }, positionals = [], seen = new Set();
   for (let i = 0; i < args.length; i++) {
     if (!args[i].startsWith('--')) { positionals.push(args[i]); continue; }
