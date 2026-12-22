@@ -56,6 +56,8 @@ export async function activate(context, vscode, {
         port: proxyConfiguration?.get?.('port') || undefined,
         root: vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath,
         appName: vscode.env.appName,
+        proxyExtensions: proxyConfiguration?.get?.('shortenTestOutput') === false
+          ? undefined : path.join(context.extensionPath, 'python'),
       })
       : null
   );

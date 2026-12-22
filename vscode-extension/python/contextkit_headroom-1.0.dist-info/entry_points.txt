@@ -1,0 +1,2 @@
+[headroom.proxy_extension]
+contextkit_tests = contextkit_headroom:install

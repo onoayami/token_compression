@@ -112,7 +112,11 @@ HeadroomはGitHub Device FlowとCopilot Chat用OAuthクライアントIDを使�
 - 同じログ行の繰り返しを回数付きで短くする
 - JSONの不要な空白を減らす
 - 反復するツール出力を短くする
+- テスト出力から、合格だけを示す行を省く（失敗・スキップ・集計・その他の出力は残す）
 - Copilotへ送る直前に自動で処理する
+
+テスト出力の短縮は、ターミナルやテストのツールが返した結果だけが対象です。Node.js（TAP・spec）、Jest、Vitest、Mocha、`pytest -v`、`go test -v`、`cargo test`、`unittest -v` の形式で、最後の集計まで含む場合に働きます。判別できない出力は変更しません。
+省いた行数は出力の末尾に示します。全文が必要な場合は、テスト結果をファイルへ保存して読み取ってください。止めるには、設定 `contextkit.proxy.shortenTestOutput` をオフにしてVS Codeを再読み込みします。
 
 ### 自動圧縮で保証しないこと
 

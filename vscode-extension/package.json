@@ -55,6 +55,11 @@
           "type": "string",
           "default": "python3",
           "description": "管理venv作成に使うPython実行ファイル。グローバルHeadroomはインストールしません。"
+        },
+        "contextkit.proxy.shortenTestOutput": {
+          "type": "boolean",
+          "default": true,
+          "description": "テスト出力から、合格だけを示す行を省いて送信します。失敗・スキップ・集計は残します。変更後はVS Codeを再読み込みしてください。"
         }
       }
     }

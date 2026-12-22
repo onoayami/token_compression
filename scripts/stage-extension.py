@@ -15,14 +15,15 @@ out.mkdir(parents=True)
 for name in ['package.json','extension.cjs','runtime.mjs','http.mjs','headroom.mjs','README.md']:
     shutil.copyfile(ROOT/'vscode-extension'/name,out/name)
 shutil.copyfile(ROOT/'LICENSE',out/'LICENSE')
-for folder in ['src','project-context','integration/prompts']:
-    source=ROOT/folder;target=out/'kit'/folder
+for folder,target in [*((name,out/'kit'/name) for name in ['src','project-context','integration/prompts']),('vscode-extension/python',out/'python')]:
+    source=ROOT/folder
     target.mkdir(parents=True,exist_ok=True)
     for p in source.rglob('*'):
         if p.is_symlink():
             raise SystemExit('Unexpected symlinked package input')
         if p.is_file():
             relative=p.relative_to(source)
+            if '__pycache__' in relative.parts:continue
             if any(s in {'.context-kit-cache','.context-kit','node_modules','.git'} for s in relative.parts):
                 raise SystemExit('Unexpected private/symlinked package input')
             destination=target/relative;destination.parent.mkdir(parents=True,exist_ok=True)

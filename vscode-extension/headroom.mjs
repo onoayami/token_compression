@@ -115,6 +115,7 @@ export class HeadroomManager {
   #appName;
   #onState;
   #kill;
+  #proxyExtensions;
   #child = null;
   #auth = null;
   #stopping = false;
@@ -137,6 +138,7 @@ export class HeadroomManager {
     appName = 'Visual Studio Code',
     onState = () => {},
     kill = process.kill.bind(process),
+    proxyExtensions,
   } = {}) {
     if (!storagePath) throw new TypeError('Context Kit global storage is required.');
     this.#storagePath = storagePath;
@@ -153,6 +155,7 @@ export class HeadroomManager {
     this.#appName = appName;
     this.#onState = onState;
     this.#kill = kill;
+    this.#proxyExtensions = proxyExtensions;
   }
 
   get command() { return this.#command; }
@@ -306,6 +309,12 @@ export class HeadroomManager {
       if (await this.#healthy()) throw Object.assign(new Error('Headroom port is already in use by another process.'), { code: 'HEADROOM_PORT_IN_USE' });
     }
     const env = this.#environment();
+    if (this.#proxyExtensions) {
+      // Loaded straight from the extension folder, so it always matches this version and needs no pip install.
+      env.PYTHONPATH = this.#proxyExtensions;
+      env.PYTHONDONTWRITEBYTECODE = '1';
+      env.HEADROOM_PROXY_EXTENSIONS = 'contextkit_tests';
+    }
     const child = this.#spawn(this.#command, ['wrap', 'vscode', '--port', String(this.#port), '--settings-file', this.#settingsFile], {
       cwd: this.#root, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
     });

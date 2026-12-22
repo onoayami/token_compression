@@ -1,0 +1,4 @@
+Metadata-Version: 2.1
+Name: contextkit-headroom
+Version: 1.0
+Summary: Shortens passing-test output for Context Kit

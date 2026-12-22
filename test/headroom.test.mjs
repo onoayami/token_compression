@@ -74,6 +74,7 @@ async function fixture(t, options = {}) {
     storagePath,
     settingsFile: '/Users/test/Library/Application Support/Code/User/settings.json',
     root: '/workspace',
+    proxyExtensions: options.proxyExtensions,
     platform: 'darwin',
     home: options.home || '/Users/test',
     exec,
@@ -166,6 +167,22 @@ test('start uses wrap vscode with explicit settings, health and privacy env', as
   assert.equal(state.child.exitCode, null);
   await state.manager.stop();
   assert.equal(state.child.signalCode, 'SIGINT');
+});
+
+test('test-output extension is loaded only into the proxy and only when enabled', async t => {
+  const enabled = await fixture(t, { proxyExtensions: '/extension/python' });
+  await enabled.manager.start();
+  const launch = enabled.calls.find(call => call.type === 'spawn');
+  assert.equal(launch.options.env.PYTHONPATH, '/extension/python');
+  assert.equal(launch.options.env.HEADROOM_PROXY_EXTENSIONS, 'contextkit_tests');
+  assert.ok(enabled.calls.filter(call => call.type === 'exec').every(call => call.options.env.PYTHONPATH === undefined));
+  await enabled.manager.stop();
+  const disabled = await fixture(t);
+  await disabled.manager.start();
+  const plain = disabled.calls.find(call => call.type === 'spawn');
+  assert.equal(plain.options.env.PYTHONPATH, undefined);
+  assert.equal(plain.options.env.HEADROOM_PROXY_EXTENSIONS, undefined);
+  await disabled.manager.stop();
 });
 
 test('device-flow authentication uses the restricted environment and exposes only URL/code', async t => {

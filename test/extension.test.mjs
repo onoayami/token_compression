@@ -414,10 +414,12 @@ test('staging uses official-package layout, includes runtime/templates and exclu
   const manifest = JSON.parse(await fs.readFile(path.join(out, 'package.json'), 'utf8'));
   assert.equal(manifest.main, './extension.cjs'); assert.ok(await fs.stat(path.join(out, manifest.main)));
   assert.ok(await fs.stat(path.join(out, 'headroom.mjs')));
+  assert.ok(await fs.stat(path.join(out, 'python/contextkit_headroom.py')));
+  assert.match(await fs.readFile(path.join(out, 'python/contextkit_headroom-1.0.dist-info/entry_points.txt'), 'utf8'), /contextkit_headroom:install/);
   assert.ok(await fs.stat(path.join(out, 'kit/src/setup.mjs'))); assert.ok(await fs.stat(path.join(out, 'kit/integration/prompts/context-handoff-save.prompt.md')));
   assert.ok(await fs.stat(path.join(out, 'kit/integration/copilot-instructions.snippet.md')));
   const paths = await fs.readdir(out, { recursive: true });
-  assert.ok(!paths.some(p => /(^|[\\/])(test|node_modules|\.context-kit-cache|\.context-kit|dist)([\\/]|$)/.test(p)));
+  assert.ok(!paths.some(p => /(^|[\\/])(__pycache__|test|node_modules|\.context-kit-cache|\.context-kit|dist)([\\/]|$)/.test(p)));
   assert.equal(manifest.contributes.chatParticipants[0].isSticky, false);
   assert.equal(manifest.version, rootPackage.version);
   await assert.rejects(() => exec(python, ['scripts/stage-extension.py', '--out', out], { cwd: kitRoot }), /Output exists/);
